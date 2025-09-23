@@ -1,9 +1,11 @@
+import json
 import os
 from dotenv import load_dotenv
 from langchain_groq import ChatGroq
 from pydantic import BaseModel
 from langchain_core.output_parsers import PydanticOutputParser
 from langchain_core.prompts import ChatPromptTemplate
+from langchain.agents import create_tool_calling_agent, AgentExecutor
 
 
 load_dotenv()
@@ -32,8 +34,8 @@ prompt_template = ChatPromptTemplate.from_messages(
     """
         You are a research assistant that will help generate a research paper.
         You are also an expert in searching resources from the web, regarding the topic given by the user.
-        Answer the user query and use any necessary tools.
-        Wrap the output in this format and provide no other text\n{format_instructions}
+        Answer the user query and use any necessary tools and make sure to think step by step for complex/reasoning problems.
+        Wrap the output in this format and provide no other text {format_instructions}
     """
 ),
 
@@ -42,5 +44,19 @@ prompt_template = ChatPromptTemplate.from_messages(
 ("placeholder", "{agent_scratchpad}"),
 ]).partial(format_instructions=parser.get_format_instructions())
 
+agent = create_tool_calling_agent(
+    llm = llm,
+    prompt = prompt_template,
+    tools = []
+)
+
+agent_executor = AgentExecutor(agent = agent, verbose=True, tools = [])
+raw_response = agent_executor.invoke({"query":"Best places to eat in New Delhi?"})
+print("Raw Response\n",raw_response)
+
+
+structured_data = parser.parse(raw_response.get("output"))
+
+print("\nStructured Data : ", structured_data)
 
 
