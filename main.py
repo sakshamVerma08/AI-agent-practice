@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from langchain_core.output_parsers import PydanticOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain.agents import create_tool_calling_agent, AgentExecutor
-
+from tools import search_tool
 
 load_dotenv()
 
@@ -44,19 +44,26 @@ prompt_template = ChatPromptTemplate.from_messages(
 ("placeholder", "{agent_scratchpad}"),
 ]).partial(format_instructions=parser.get_format_instructions())
 
+tools = [search_tool]
 agent = create_tool_calling_agent(
     llm = llm,
     prompt = prompt_template,
-    tools = []
+    tools=tools
 )
 
-agent_executor = AgentExecutor(agent = agent, verbose=True, tools = [])
-raw_response = agent_executor.invoke({"query":"Best places to eat in New Delhi?"})
-print("Raw Response\n",raw_response)
+agent_executor = AgentExecutor(agent = agent, verbose=True, tools = tools)
+
+query=input("What can i help you research?")
+raw_response = agent_executor.invoke({"query":query})
+
+try:
+    structured_data = parser.parse(raw_response.get("output"))
+    print("\nStructured Data : ", structured_data)
 
 
-structured_data = parser.parse(raw_response.get("output"))
+except Exception as e:
+    print("Error parsing the response", e, "Raw Response = ", raw_response)
 
-print("\nStructured Data : ", structured_data)
+
 
 
